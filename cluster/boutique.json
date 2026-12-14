@@ -1,0 +1,32 @@
+{
+  "namespace": "boutique",
+  "note": "Online Boutique call graph (caller -> callee) from the upstream Kubernetes manifests. redis-cart (TCP) and loadgenerator are left out because Istio reports no HTTP/gRPC metrics for them. c is the importance weight c_v from the spec (1 to 5, checkout path highest); tier only controls where the service is drawn on the dashboard.",
+  "services": {
+    "frontend":              {"c": 3, "tier": 0},
+    "checkoutservice":       {"c": 5, "tier": 1},
+    "recommendationservice": {"c": 1, "tier": 1},
+    "adservice":             {"c": 1, "tier": 1},
+    "paymentservice":        {"c": 5, "tier": 2},
+    "shippingservice":       {"c": 3, "tier": 2},
+    "currencyservice":       {"c": 3, "tier": 2},
+    "cartservice":           {"c": 2, "tier": 2},
+    "productcatalogservice": {"c": 2, "tier": 2},
+    "emailservice":          {"c": 1, "tier": 2}
+  },
+  "edges": [
+    ["frontend", "adservice"],
+    ["frontend", "cartservice"],
+    ["frontend", "checkoutservice"],
+    ["frontend", "currencyservice"],
+    ["frontend", "productcatalogservice"],
+    ["frontend", "recommendationservice"],
+    ["frontend", "shippingservice"],
+    ["checkoutservice", "cartservice"],
+    ["checkoutservice", "currencyservice"],
+    ["checkoutservice", "emailservice"],
+    ["checkoutservice", "paymentservice"],
+    ["checkoutservice", "productcatalogservice"],
+    ["checkoutservice", "shippingservice"],
+    ["recommendationservice", "productcatalogservice"]
+  ]
+}

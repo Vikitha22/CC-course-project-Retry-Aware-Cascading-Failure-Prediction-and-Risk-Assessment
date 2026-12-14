@@ -1,0 +1,6 @@
+Test status: 98 passed (python -m pytest -q), Python 3.12.3, Linux, with the project test extras installed.
+
+This includes 8 new tests in tests/test_live.py that check cluster/monitor.py against cascade.estimators,
+cascade.contract and cascade.sim. The packaging environment ran Python 3.12, not the 3.13 the research plan targets,
+so rerun `pytest -q` on your own machine. The live monitor itself was run only against generated demo data and a
+headless browser; it has not been run against a real kind cluster.

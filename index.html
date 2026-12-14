@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Will this release cascade?</title>
+<style>
+:root{color-scheme:light;--bg:#f2f4f3;--panel:#fff;--ink:#16222a;--muted:#56646d;--line:#d8dedf;--accent:#0f5e6e;--green:#1c7449;--amber:#8f5b00;--red:#b23a2f;--gbg:#e7f2eb;--abg:#fbf0d9;--rbg:#f9e6e3}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#161b1e;--panel:#1f262a;--ink:#e8edee;--muted:#a3b0b6;--line:#333d42;--accent:#6fc0cf;--green:#67c795;--amber:#e0ac52;--red:#ee8579;--gbg:#1d3328;--abg:#362c19;--rbg:#3b2422}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Aptos,"Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1240px;margin:auto;padding:36px 24px 56px}
+.top{border-bottom:2px solid var(--ink);padding-bottom:18px;margin-bottom:24px}.title{font:600 clamp(28px,4vw,40px)/1.15 Cambria,Georgia,serif;margin:0 0 6px}.sub{color:var(--muted);margin:0;max-width:68ch}
+.grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:20px}h2{font:600 18px Cambria,Georgia,serif;margin:0 0 14px}
+.controls{display:flex;flex-direction:column;gap:22px}.control-head{display:flex;justify-content:space-between;align-items:baseline;font-weight:600}.value{font-size:22px;color:var(--accent);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent);margin:10px 0 2px}.range-labels,.legend,.kpi small,.foot{color:var(--muted);font-size:12px}.range-labels{display:flex;justify-content:space-between}
+.btnrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.btn{background:none;border:1px solid var(--line);color:var(--ink);padding:7px 12px;border-radius:4px;cursor:pointer;font:inherit}.btn:hover{border-color:var(--accent);color:var(--accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.callout{color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+.decision{padding:18px 22px;border-radius:6px;border-left:8px solid}.decision .icon{display:none}.decision strong{font:700 34px/1.1 Cambria,Georgia,serif}.decision p{margin:6px 0 0}
+.status-continue{background:var(--gbg);border-color:var(--green)}.status-pause{background:var(--abg);border-color:var(--amber)}.status-stop{background:var(--rbg);border-color:var(--red)}.status-continue strong{color:var(--green)}.status-pause strong{color:var(--amber)}.status-stop strong{color:var(--red)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);margin:16px 0;background:var(--panel);border:1px solid var(--line);border-radius:6px}.kpi{padding:14px 18px}.kpi+.kpi{border-left:1px solid var(--line)}.kpi label,.kpi small{display:block}.kpi strong{display:block;font-size:28px;font-weight:600;font-variant-numeric:tabular-nums}
+.section{margin-top:16px}.section-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.graphbox,.tablewrap{overflow:auto}.graph{width:100%;min-width:720px;height:auto;display:block}.edge{stroke:var(--muted);stroke-width:1.4;fill:none;opacity:.7}
+.node rect{fill:var(--panel);stroke:var(--line);stroke-width:2}.node text{fill:var(--ink);font-size:14px;font-weight:600}.node .small{fill:var(--muted);font-size:10px;font-weight:400}.node .prob{font-size:15px;font-weight:700}.node.selected rect{stroke-width:4}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-weight:600}.num{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:6px;background:var(--line);min-width:70px}.bar>i{display:block;height:100%}
+.metricline{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:6px 0;border-bottom:1px solid var(--line)}.metricline span{color:var(--muted)}.foot{margin-top:24px;max-width:80ch}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}@media(max-width:620px){.wrap{padding:20px 12px}.kpis{grid-template-columns:1fr 1fr}.kpi+.kpi{border-left:0}}
+</style>
+</head>
+<body><main class="wrap">
+<header class="top"><h1 class="title">Will this release cascade?</h1><p class="sub">A release cuts the payment service’s capacity by 20%. Change traffic and retries to see how failure spreads through an eight-service shop, and whether to ship.</p></header>
+<div class="grid">
+<aside class="panel"><h2>Experiment controls</h2><div class="controls">
+<div><div class="control-head"><label for="traffic">Traffic scale</label><span class="value" id="trafficValue">1.00×</span></div><input id="traffic" type="range" min="1" max="2" step="0.05" value="1"><div class="range-labels"><span>1× nominal</span><span>2× nominal</span></div></div>
+<div><div class="control-head"><label for="retries">Maximum retries per call</label><span class="value" id="retryValue">0</span></div><input id="retries" type="range" min="0" max="3" step="1" value="0"><div class="range-labels"><span>No retries</span><span>3 retries</span></div></div>
+<div><div class="control-head"><label>Preset scenarios</label></div><div class="btnrow"><button class="btn" data-preset="normal">Normal</button><button class="btn" data-preset="moderate">Moderate</button><button class="btn" data-preset="stress">Stress test</button></div></div>
+<div class="callout"><b>What is being varied?</b><br>Traffic multiplies the nominal incoming rate. Retry count changes the geometric retry-amplification term <code>A(p,r)=1+p+…+pʳ</code> on each call edge.</div>
+<div><div class="control-head"><span>Decision thresholds</span></div><div class="metricline"><span>Continue</span><b>R &lt; 0.20 and m ≥ 0.10</b></div><div class="metricline"><span>Stop</span><b>R ≥ 0.50 or m &lt; 0</b></div><div class="metricline"><span>Otherwise</span><b>Pause</b></div></div>
+</div></aside>
+<section>
+<div id="decisionBox" class="decision status-continue"><span class="icon" id="decisionIcon">✓</span><div><strong id="decisionText">Continue</strong><p id="decisionReason">Within the configured risk and stability limits.</p></div></div>
+<div class="kpis">
+<div class="kpi"><label>Weighted risk, R</label><strong id="riskValue">—</strong><small>Importance-weighted score</small></div>
+<div class="kpi"><label>Stability margin, m</label><strong id="marginValue">—</strong><small>m = 1 − ρ(J*)</small></div>
+<div class="kpi"><label>Safe traffic limit, s*</label><strong id="headroomValue">—</strong><small>Largest safe grid scale</small></div>
+<div class="kpi"><label>Spectral radius, ρ(J*)</label><strong id="rhoValue">—</strong><small>At current traffic scale</small></div>
+</div>
+<div class="panel"><div class="section-head"><h2>Microservice call graph</h2><span class="legend">Arrows point from caller to callee. Failures travel back up.</span></div><div class="graphbox"><svg class="graph" viewBox="0 0 1000 390" role="img" aria-label="Online shop microservice call graph">
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#7d8a91"/></marker></defs>
+<path class="edge" marker-end="url(#arrow)" d="M500 91 C420 115 260 115 190 156"/><path class="edge" marker-end="url(#arrow)" d="M500 91 L500 156"/><path class="edge" marker-end="url(#arrow)" d="M500 91 C590 115 735 115 810 156"/>
+<path class="edge" marker-end="url(#arrow)" d="M190 221 L190 288"/><path class="edge" marker-end="url(#arrow)" d="M810 221 C740 260 640 262 560 288"/><path class="edge" marker-end="url(#arrow)" d="M810 221 C830 250 840 260 850 288"/><path class="edge" marker-end="url(#arrow)" d="M810 221 C920 240 950 258 950 288"/><path class="edge" marker-end="url(#arrow)" d="M810 221 C660 250 330 250 240 288"/>
+<g class="node" id="node-frontend" transform="translate(410 25)"><rect width="180" height="66" rx="11"/><text x="90" y="25" text-anchor="middle">Frontend</text><text class="prob" x="90" y="47" text-anchor="middle" id="prob-frontend">—</text><text class="small" x="90" y="60" text-anchor="middle">P(failure)</text></g>
+<g class="node" id="node-catalog" transform="translate(100 156)"><rect width="180" height="65" rx="11"/><text x="90" y="25" text-anchor="middle">Catalog</text><text class="prob" x="90" y="47" text-anchor="middle" id="prob-catalog">—</text><text class="small" x="90" y="60" text-anchor="middle">P(failure)</text></g>
+<g class="node" id="node-cart" transform="translate(410 156)"><rect width="180" height="65" rx="11"/><text x="90" y="25" text-anchor="middle">Cart</text><text class="prob" x="90" y="47" text-anchor="middle" id="prob-cart">—</text><text class="small" x="90" y="60" text-anchor="middle">P(failure)</text></g>
+<g class="node" id="node-checkout" transform="translate(720 156)"><rect width="180" height="65" rx="11"/><text x="90" y="25" text-anchor="middle">Checkout</text><text class="prob" x="90" y="47" text-anchor="middle" id="prob-checkout">—</text><text class="small" x="90" y="60" text-anchor="middle">P(failure)</text></g>
+<g class="node" id="node-inventory" transform="translate(100 288)"><rect width="180" height="65" rx="11"/><text x="90" y="25" text-anchor="middle">Inventory</text><text class="prob" x="90" y="47" text-anchor="middle" id="prob-inventory">—</text><text class="small" x="90" y="60" text-anchor="middle">P(failure)</text></g>
+<g class="node selected" id="node-payment" transform="translate(410 288)"><rect width="180" height="65" rx="11"/><text x="90" y="25" text-anchor="middle">Payment (changed)</text><text class="prob" x="90" y="47" text-anchor="middle" id="prob-payment">—</text><text class="small" x="90" y="60" text-anchor="middle">P(failure)</text></g>
+<g class="node" id="node-shipping" transform="translate(720 288)"><rect width="180" height="65" rx="11"/><text x="90" y="25" text-anchor="middle">Shipping</text><text class="prob" x="90" y="47" text-anchor="middle" id="prob-shipping">—</text><text class="small" x="90" y="60" text-anchor="middle">P(failure)</text></g>
+<g class="node" id="node-email" transform="translate(900 288)"><rect width="90" height="65" rx="11"/><text x="45" y="25" text-anchor="middle" font-size="12">Email</text><text class="prob" x="45" y="47" text-anchor="middle" id="prob-email">—</text><text class="small" x="45" y="60" text-anchor="middle">P(fail)</text></g>
+</svg></div><div class="legend" style="margin-top:9px">Colour shows failure probability: green below 20%, amber below 50%, red above. The thick border marks the changed service.</div></div>
+<div class="section"><div class="panel"><h2>Model state</h2><div class="metricline"><span>Risk threshold</span><b id="riskCheck">—</b></div><div class="metricline"><span>Stability threshold</span><b id="marginCheck">—</b></div><div class="metricline"><span>Traffic scale</span><b id="summaryScale">—</b></div><div class="metricline"><span>Retries per edge</span><b id="summaryRetries">—</b></div><div class="metricline"><span>Payment utilisation</span><b id="paymentUtil">—</b></div><div class="metricline"><span>Payment local failure p</span><b id="paymentP">—</b></div><div class="metricline"><span>Collapse flag</span><b id="collapseFlag">—</b></div></div></div>
+<div class="panel section"><div class="section-head"><h2>Service-level estimates</h2><span class="legend">q is the service’s own risk; P includes failures from the services it calls</span></div><div class="tablewrap"><table><thead><tr><th>Service</th><th class="num">Arrival λ</th><th class="num">Capacity μ</th><th class="num">Utilisation</th><th class="num">q</th><th class="num">P</th><th>Propagated risk</th></tr></thead><tbody id="serviceRows"></tbody></table></div></div>
+</section></div>
+<div class="foot">This is an illustration, not an experimental result. It uses the project’s load, stability and propagation equations with a made-up failure curve, local risk and propagation weights. Run the code in <code>src/cascade/</code> for real experiments.</div>
+</main>
+<script>
+'use strict';
+const SERVICES=['frontend','catalog','cart','checkout','payment','shipping','email','inventory'];
+const IMPORTANCE={frontend:3,catalog:2,cart:2,checkout:5,payment:5,shipping:3,email:1,inventory:3};
+// The call edges are (caller, callee, calls-per-request). Failure propagates in reverse.
+const EDGES=[['frontend','catalog',1],['frontend','cart',.5],['frontend','checkout',.2],['checkout','payment',1],['checkout','shipping',1],['checkout','email',.5],['checkout','inventory',1],['catalog','inventory',.5]];
+const UPDATED='payment', CAPACITY_FACTOR=.80, PHI_X0=.85, PHI_WIDTH=.12, P_COLLAPSE=.50, DELTA=.10;
+const NOMINAL={frontend:48,catalog:0,cart:0,checkout:0,payment:0,shipping:0,email:0,inventory:0};
+const BASE_MU={frontend:8/.04,catalog:4/.022,cart:3/.033,checkout:2/.05,payment:2/.055,shipping:2/.05,email:2/.1,inventory:3/.025};
+const EDGE_W={ 'payment|checkout':.75, 'checkout|frontend':.75 };
+const $=id=>document.getElementById(id);
+const fmtPct=x=>`${(100*x).toFixed(1)}%`;
+const fmt=x=>Number.isFinite(x)?x.toFixed(3):'−∞';
+function phi(x){const z=(x-PHI_X0)/PHI_WIDTH; if(z>40)return 1;if(z< -40)return 0;return 1/(1+Math.exp(-z));}
+function dphi(x){const p=phi(x);return p*(1-p)/PHI_WIDTH;}
+function attemptFactor(p,r){let a=1,t=1;for(let j=1;j<=r;j++){t*=p;a+=t;}return a;}
+function attemptDerivative(p,r){let d=0;for(let j=1;j<=r;j++)d+=j*Math.pow(p,j-1);return d;}
+function topoOrder(){const indeg=Object.fromEntries(SERVICES.map(n=>[n,0])),out=Object.fromEntries(SERVICES.map(n=>[n,[]]));for(const [caller,callee] of EDGES){out[caller].push(callee);indeg[callee]++;}const q=SERVICES.filter(n=>indeg[n]===0),order=[];while(q.length){const n=q.shift();order.push(n);for(const v of out[n]){indeg[v]--;if(indeg[v]===0)q.push(v);}}if(order.length!==SERVICES.length)throw Error('Baseline call graph must be acyclic.');return order;}
+const ORDER=topoOrder();
+function solveLoad(scale,retries){const mu=Object.fromEntries(SERVICES.map(n=>[n,BASE_MU[n]*(n===UPDATED?CAPACITY_FACTOR:1)]));const lambda={},p={};let ok=true;
+ for(const u of ORDER){const incoming=EDGES.filter(e=>e[1]===u).map(([caller,,a])=>({weight:a*lambda[caller],r:retries}));const base=scale*NOMINAL[u];const hi=base+incoming.reduce((sum,e)=>sum+e.weight*(e.r+1),0);if(hi<=0){lambda[u]=0;p[u]=phi(0);continue;}
+ const g=x=>base+incoming.reduce((sum,e)=>sum+e.weight*attemptFactor(phi(x/mu[u]),e.r),0);const residual=x=>g(x)-x;let left=0,right=hi,found=false,prevX=0,prevH=residual(0);const steps=600;for(let j=1;j<=steps;j++){const x=hi*j/steps,h=residual(x);if(h<=1e-9){left=prevX;right=x;found=true;break;}prevX=x;prevH=h;}if(!found){ok=false;lambda[u]=hi;p[u]=phi(hi/mu[u]);continue;}for(let j=0;j<80;j++){const mid=(left+right)/2;if(residual(mid)>0)left=mid;else right=mid;}lambda[u]=(left+right)/2;p[u]=phi(lambda[u]/mu[u]);}
+ let rho=0;const diagonal={};for(const u of SERVICES){const gain=EDGES.filter(e=>e[1]===u).reduce((sum,[caller,,a])=>sum+a*lambda[caller]*attemptDerivative(p[u],retries),0);const diag=(dphi(lambda[u]/mu[u])/mu[u])*gain;diagonal[u]=diag;rho=Math.max(rho,Math.abs(diag));}
+ const outOfRange=SERVICES.some(u=>lambda[u]/mu[u]>2.5);const collapsed=!ok||outOfRange||SERVICES.some(u=>p[u]>=P_COLLAPSE);return {mu,lambda,p,rho,m:collapsed?-Infinity:1-rho,collapsed,ok,diagonal};}
+function affectedSet(updated){const callers={};for(const [caller,callee] of EDGES){(callers[callee]??=[]).push(caller);}const seen=new Set([updated]),stack=[updated];while(stack.length){const u=stack.pop();for(const v of (callers[u]||[])){if(!seen.has(v)){seen.add(v);stack.push(v);}}}return seen;}
+function propagate(q,updated){const affected=affectedSet(updated),P={...q};const order=[...ORDER].reverse();for(const v of order){if(v===updated||!affected.has(v))continue;let product=1;for(const [caller,callee] of EDGES){if(caller===v&&affected.has(callee)){const w=EDGE_W[`${callee}|${v}`]??.35;product*=1-w*P[callee];}}P[v]=1-(1-q[v])*product;}return P;}
+function evaluate(scale,retries){const load=solveLoad(scale,retries);const q={};for(const v of SERVICES)q[v]=Math.min(.99,load.p[v]+.10);const P=propagate(q,UPDATED);const total=SERVICES.reduce((sum,v)=>sum+IMPORTANCE[v],0);const R=SERVICES.reduce((sum,v)=>sum+IMPORTANCE[v]*P[v],0)/total;let sStar=0;for(let s=.05;s<=4.0001;s+=.05){const st=solveLoad(Number(s.toFixed(2)),retries);if(st.collapsed||st.m<DELTA)break;sStar=Number(s.toFixed(2));}const decision=(load.collapsed||load.m<0||R>=.5)?'Stop':(R<.2&&load.m>=DELTA)?'Continue':'Pause';return {...load,q,P,R,sStar,decision,scale,retries};}
+function riskColour(p){return p>=.5?'var(--red)':p>=.2?'var(--amber)':'var(--green)';}
+function render(){const scale=Number($('traffic').value),retries=Number($('retries').value),d=evaluate(scale,retries);$('trafficValue').textContent=scale.toFixed(2)+'×';$('retryValue').textContent=String(retries);$('riskValue').textContent=fmtPct(d.R);$('marginValue').textContent=d.collapsed?'−∞':fmt(d.m);$('headroomValue').textContent=d.sStar.toFixed(2)+'×';$('rhoValue').textContent=fmt(d.rho);$('summaryScale').textContent=scale.toFixed(2)+'×';$('summaryRetries').textContent=String(retries);$('paymentUtil').textContent=fmt(d.lambda.payment/d.mu.payment*100)+'%';$('paymentP').textContent=fmtPct(d.p.payment);$('collapseFlag').textContent=d.collapsed?'YES':'No';
+ const box=$('decisionBox');box.className='decision status-'+d.decision.toLowerCase();$('decisionText').textContent=d.decision;$('decisionIcon').textContent=d.decision==='Continue'?'✓':d.decision==='Pause'?'!':'×';$('decisionReason').textContent=d.decision==='Continue'?'Risk is below 20% and the stability margin meets δ = 0.10.':d.decision==='Pause'?'The model is between Continue and Stop. Gather more evidence or request human review.':'Collapse was detected, the stability margin is negative, or weighted risk reached 50%.';$('riskCheck').textContent=d.R<.2?'Continue condition met':d.R>=.5?'Stop threshold met':'Intermediate risk';$('marginCheck').textContent=d.m>=.1?'Stable with required margin':d.m<0?'Unstable / collapsed':'Below required margin';
+ for(const v of SERVICES){const prob=$('prob-'+v),node=$('node-'+v);prob.textContent=fmtPct(d.P[v]);const c=riskColour(d.P[v]);node.querySelector('rect').style.stroke=c;prob.style.fill=c;}
+ $('serviceRows').innerHTML=SERVICES.map(v=>{const util=d.lambda[v]/d.mu[v],c=riskColour(d.P[v]);return `<tr><td><b>${v}</b>${v===UPDATED?' (changed)':''}</td><td class="num">${d.lambda[v].toFixed(2)}</td><td class="num">${d.mu[v].toFixed(1)}</td><td class="num">${(100*util).toFixed(1)}%</td><td class="num">${fmtPct(d.q[v])}</td><td class="num"><b>${fmtPct(d.P[v])}</b></td><td><div class="bar"><i style="width:${Math.min(100,100*d.P[v])}%;background:${c}"></i></div></td></tr>`;}).join('');
+}
+$('traffic').addEventListener('input',render);$('retries').addEventListener('input',render);document.querySelectorAll('[data-preset]').forEach(b=>b.addEventListener('click',()=>{const presets={normal:[1,0],moderate:[1.5,1],stress:[2,3]};const [s,r]=presets[b.dataset.preset];$('traffic').value=s;$('retries').value=r;render();}));render();
+</script></body></html>

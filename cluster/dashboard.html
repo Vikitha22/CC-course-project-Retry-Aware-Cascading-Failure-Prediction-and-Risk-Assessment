@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cascade risk monitor</title>
+<style>
+:root{color-scheme:light;--bg:#f3f5f6;--panel:#fff;--ink:#13202a;--muted:#5a6a74;--line:#d6dde1;--accent:#0f5e6e;
+--ok:#1b7347;--ok-bg:#e3f1e8;--warn:#8a5a00;--warn-bg:#faedcf;--bad:#b0372c;--bad-bg:#f8e2df;--soft:#eef2f3}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#12181b;--panel:#1b2327;--ink:#e6ecee;--muted:#9aaab2;
+--line:#2f3b41;--accent:#6fc0cf;--ok:#67c795;--ok-bg:#1a3025;--warn:#e0ac52;--warn-bg:#352d17;--bad:#ee8579;--bad-bg:#3a2321;--soft:#222c31}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px 28px;background:var(--panel);
+border-bottom:1px solid var(--line)}
+.id{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+h1{font:600 19px/1.2 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;margin:0}
+.ctx{color:var(--muted);font-size:13.5px}
+.right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px;color:var(--muted);background:var(--panel)}
+.chip.bad{color:var(--bad);border-color:var(--bad);background:var(--bad-bg);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.live .dot{background:var(--ok)}.stale .dot{background:var(--warn)}.dead .dot{background:var(--bad)}
+.live .dot{animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.live .dot{animation:none}}
+.banner{background:var(--warn-bg);color:var(--warn);border-bottom:1px solid var(--warn);padding:8px 28px;font-size:14px;font-weight:600}
+main{max-width:1280px;margin:auto;padding:24px 28px 40px;display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.top{display:grid;grid-template-columns:minmax(300px,5fr) minmax(0,7fr);gap:20px}
+.mid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}main,.bar,.banner{padding-left:16px;padding-right:16px}}
+.panel{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:20px 22px}
+h2{font:600 15px/1.3 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;margin:0 0 4px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+.verdict{border-left:6px solid var(--accent);display:flex;flex-direction:column;gap:14px}
+.verdict.LOW{border-left-color:var(--ok)}.verdict.PAUSE{border-left-color:var(--warn)}.verdict.STOP{border-left-color:var(--bad)}
+.state{font:700 38px/1.1 Cambria,Georgia,serif;letter-spacing:-.01em;margin:0}
+.LOW .state{color:var(--ok)}.PAUSE .state{color:var(--warn)}.STOP .state{color:var(--bad)}
+.score{display:flex;align-items:baseline;gap:10px}
+.score b{font:600 44px/1 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}.score span{color:var(--muted);font-size:13px}
+.gauge{position:relative;height:12px;border-radius:3px;display:flex;overflow:visible;margin-top:6px}
+.gauge i{display:block;height:100%}.gauge i:nth-child(1){flex:20;background:var(--ok);opacity:.35;border-radius:3px 0 0 3px}
+.gauge i:nth-child(2){flex:30;background:var(--warn);opacity:.4}.gauge i:nth-child(3){flex:50;background:var(--bad);opacity:.35;border-radius:0 3px 3px 0}
+.pin{position:absolute;top:-5px;width:3px;height:22px;background:var(--ink);border-radius:2px;transform:translateX(-1px);transition:left .6s ease}
+@media(prefers-reduced-motion:reduce){.pin{transition:none}}
+.scale{position:relative;height:16px;font-size:12px;color:var(--muted)}.scale span{position:absolute;transform:translateX(-50%)}
+.scale span:first-child{transform:none}.scale span:last-child{transform:translateX(-100%)}
+.explain{margin:0;max-width:52ch}
+.meter{height:6px;background:var(--soft);border-radius:3px;overflow:hidden}.meter i{display:block;height:100%;background:var(--accent);transition:width .6s ease}
+.meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.note{color:var(--muted);font-size:13px;margin:0;border-top:1px solid var(--line);padding-top:12px}
+svg{display:block;width:100%;height:auto}
+#graph{overflow-x:auto}#graph svg{min-width:760px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-top:12px}
+.legend span{display:inline-flex;align-items:center;gap:7px}.sw{width:14px;height:14px;border-radius:3px;border:1.5px solid var(--line);display:inline-block}
+.sw.f{background:var(--bad-bg);border-color:var(--bad)}.sw.e{background:var(--warn-bg);border-color:var(--warn)}
+.sw.q{border-style:dashed;border-color:var(--muted)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}
+th{font-weight:600;font-size:12.5px;color:var(--muted);text-align:right;padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}tr:last-child td{border-bottom:0}
+tr.fail td{background:var(--bad-bg)}tr.fail td:first-child{box-shadow:inset 3px 0 0 var(--bad)}
+.svc{font-weight:600}.tag{margin-left:8px;font-size:12px;font-weight:600;color:var(--bad)}.tag.q{color:var(--muted);font-weight:500}
+.mini{display:inline-block;width:56px;height:6px;background:var(--soft);border-radius:3px;margin-left:10px;vertical-align:middle;overflow:hidden}
+.mini i{display:block;height:100%;background:var(--ok)}.mini i.o{background:var(--bad)}.mini i.w{background:var(--warn)}
+.strip{display:inline-flex;gap:2px;vertical-align:middle}.strip i{width:9px;height:14px;border-radius:2px;background:var(--ok);opacity:.45}
+.strip i.x{background:var(--bad);opacity:1}.strip i.e{background:none;opacity:1;border:1px dashed var(--line)}
+.how{color:var(--muted);font-size:13.5px;max-width:92ch;margin:0}.how b{color:var(--ink);font-weight:600}
+.empty{color:var(--muted);font-size:14px;padding:30px 0;text-align:center}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+fieldset{border:1px solid var(--line);border-radius:6px;padding:14px 16px 6px;margin:0;min-width:0}
+legend{font-weight:600;font-size:13px;padding:0 6px;color:var(--muted)}
+.fld{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;margin:0 0 12px;font-size:14px}
+.fld input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent);margin:0}
+.fld output{font-weight:600}.fld select{grid-column:1/-1}
+select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:5px 8px;min-width:0}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
+button{font:inherit;font-size:14px;padding:6px 14px;border-radius:5px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+button.pri{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
+button:disabled,input:disabled,select:disabled{opacity:.5;cursor:not-allowed}
+.presets{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px;font-size:13px;color:var(--muted)}
+.presets button{font-size:13px;padding:4px 11px}
+.msg{margin:12px 0 0;font-size:13.5px;min-height:1.4em;color:var(--muted)}.msg.err{color:var(--bad);font-weight:600}
+.fcheck{margin:8px 0 0;padding:8px 12px;border-radius:5px;font-size:13.5px;background:var(--soft);color:var(--muted)}
+.fcheck.not_visible,.fcheck.quiet{background:var(--warn-bg);color:var(--warn);font-weight:600}.fcheck.visible{background:var(--ok-bg);color:var(--ok)}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="id"><h1>Cascade risk monitor</h1><span class="ctx" id="ctx"></span></div>
+  <div class="right"><span class="chip bad" id="fault" hidden></span><span class="chip" id="live"><span class="dot"></span><span id="liveText">Connecting</span></span></div>
+</header>
+<div class="banner" id="demo" hidden>Demo data. These figures are generated for previewing the page and are not read from a cluster.</div>
+<div class="banner" id="virtual" hidden>Virtual cluster. A live simulation of the shop's call graph, not a real cluster. Useful for showing cascades and retries at load; not a measurement of any real system.</div>
+<main>
+  <div class="top">
+    <section class="panel verdict" id="verdict" aria-labelledby="vh">
+      <div><h2 id="vh">Observed release risk</h2><p class="sub" id="vsub">Weighted share of services failing their windows</p></div>
+      <p class="state" id="state" aria-live="polite">Connecting</p>
+      <div><div class="score"><b id="R">-</b><span>R, from 0 to 1</span></div>
+        <div class="gauge" id="gauge"><i></i><i></i><i></i></div>
+        <div class="scale"><span style="left:0">0</span><span style="left:20%">0.20</span><span style="left:50%">0.50</span><span style="left:100%">1</span></div></div>
+      <p class="explain" id="explain"></p>
+      <div id="prog" hidden><div class="meter"><i id="progBar" style="width:0"></i></div></div>
+      <div class="meta"><span id="next"></span><span id="upd"></span></div>
+      <p class="note" id="note"></p>
+    </section>
+    <section class="panel" aria-labelledby="th">
+      <h2 id="th">Risk over time</h2><p class="sub">One point per window. Shaded bands show where the pause and stop thresholds sit.</p>
+      <div id="trend"></div>
+    </section>
+  </div>
+  <section class="panel" aria-labelledby="ch" id="controls">
+    <h2 id="ch">Controls</h2>
+    <p class="sub">Change the load and inject faults while the monitor runs. Every window in the CSV log records what was in force. The limits come from the baseline, which was measured at the traffic you started with, so heavy traffic can fail windows on its own.</p>
+    <div class="ctl">
+      <fieldset id="fsT"><legend>Traffic</legend>
+        <div class="fld"><label for="cW">Parallel shop sessions</label><output id="oW"></output><input type="range" id="cW" min="0" max="20" step="1"></div>
+        <div class="fld"><label for="cP">Pause between sessions (s)</label><output id="oP"></output><input type="range" id="cP" min="0" max="5" step="0.1"></div>
+        <div class="fld"><label for="cC">Sessions that check out (%)</label><output id="oC"></output><input type="range" id="cC" min="0" max="100" step="5"></div>
+        <div class="btns"><button class="pri" id="applyT" type="button">Apply traffic</button></div>
+        <p class="sub" id="tNote" hidden>Traffic comes from your own load tool (--no-traffic), so these cannot be changed here.</p>
+      </fieldset>
+      <fieldset id="fsF"><legend>Fault</legend>
+        <div class="fld"><label for="fT">Service to fault</label><select id="fT"></select></div>
+        <div class="fld"><label for="fK">Type</label><select id="fK"><option value="abort">Abort calls (503)</option><option value="delay">Delay calls</option></select></div>
+        <div class="fld"><label for="fP">Calls affected (%)</label><output id="oFP"></output><input type="range" id="fP" min="1" max="100" step="1" value="100"></div>
+        <div class="fld" id="wD"><label for="fD">Delay (ms)</label><output id="oFD"></output><input type="range" id="fD" min="50" max="10000" step="50" value="2000"></div>
+        <div class="btns"><button class="pri" id="applyF" type="button">Apply fault</button><button id="clearF" type="button">Clear fault</button></div>
+        <p class="sub">One fault at a time. The frontend cannot be faulted, because shop traffic reaches it through the ingress gateway.</p>
+      </fieldset>
+    </div>
+    <div class="presets" id="presets"><span>Quick setups:</span></div>
+    <p class="msg" id="cmsg" role="status"></p>
+    <p class="fcheck" id="faultCheck" hidden></p>
+  </section>
+  <section class="panel" aria-labelledby="gh">
+    <h2 id="gh">Service graph</h2><p class="sub">Arrows point from caller to callee. A red arrow means the callee is failing, so its callers are exposed.</p>
+    <div id="graph"></div>
+    <div class="legend"><span><i class="sw f"></i>Failing this window</span><span><i class="sw e"></i>P(fail) of 0.20 or more</span>
+      <span><i class="sw"></i>Healthy</span><span><i class="sw q"></i>Under 5 requests, not judged</span></div>
+  </section>
+  <section class="panel" aria-labelledby="sh">
+    <h2 id="sh">Services</h2><p class="sub">Latest window. Rows are ordered by importance weight.</p>
+    <div class="scroll"><table><thead><tr><th>Service</th><th>Weight</th><th>Requests</th><th>Errors</th><th>p95 / limit (ms)</th>
+      <th>Last 10 windows</th><th>P(fail)</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="empty" id="rowsEmpty">Service figures appear after the baseline and the first window.</div>
+  </section>
+  <p class="how" id="how"></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=(x,d=0)=>x==null||!isFinite(x)?'-':x.toFixed(d);
+const short=n=>n.replace(/service$/,'');
+const hhmm=t=>new Date(t*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+const kindText=f=>f.kind==='delay'?`delay ${f.percent}% by ${f.delay_ms} ms`:f.kind==='abort'?`abort ${f.percent}%`:'unknown fault';
+const LABEL={STARTING:'Starting',BASELINE:'Measuring baseline',WARMING:'Warming up',LOW:'Low risk',PAUSE:'At least pause',STOP:'Stop'};
+let S=null,failedAt=0;
+
+function explain(S){
+  const n=S.rows.length?S.rows[0].n:0;
+  return {STARTING:'The monitor is starting.',
+    BASELINE:'Measuring normal latency so every service gets a limit. Keep faults off until this finishes.',
+    WARMING:`Collecting history. A verdict needs ${S.warmup} windows and ${n} ${n==1?'is':'are'} in.`,
+    LOW:'Few services are failing, and none of the important ones persistently. This is observed risk only, so it is not a clearance to release.',
+    PAUSE:'Failures are showing up on services that matter. Hold the release and look at the services marked failing.',
+    STOP:'Failures are widespread or sit on the highest-weighted services. Stop the release.'}[S.verdict]||'';
+}
+
+function drawVerdict(S){
+  const v=$('verdict');v.className='panel verdict '+S.verdict;
+  $('state').textContent=LABEL[S.verdict]||S.verdict;
+  $('R').textContent=S.R==null?'-':S.R.toFixed(2);
+  $('R').style.opacity=S.verdict==='WARMING'?.55:1;
+  document.querySelectorAll('.pin').forEach(e=>e.remove());
+  if(S.R!=null){const p=document.createElement('div');p.className='pin';p.style.left=Math.min(100,S.R*100)+'%';$('gauge').appendChild(p)}
+  $('explain').textContent=explain(S);
+  const pr=$('prog');let w=null;
+  if(S.verdict==='BASELINE')w=S.progress[0]/S.progress[1]; else if(S.verdict==='WARMING'&&S.rows.length)w=S.rows[0].n/S.warmup;
+  pr.hidden=w==null;if(w!=null)$('progBar').style.width=Math.round(w*100)+'%';
+  $('note').textContent=S.note?S.note[0].toUpperCase()+S.note.slice(1):'';
+  $('note').hidden=!S.note;
+}
+
+function drawTrend(S){
+  const h=S.history.slice(-60);
+  if(h.length<2){$('trend').innerHTML='<div class="empty">The chart starts after the second window.</div>';return}
+  const W=680,H=250,L=44,Rm=86,T=14,B=28,pw=W-L-Rm,ph=H-T-B,N=Math.max(h.length,60);
+  const ymax=Math.min(1,Math.max(.6,Math.ceil(Math.max(...h.map(p=>p.R))*10+1)/10));
+  const y=v=>T+ph*(1-Math.min(v,ymax)/ymax),x=i=>L+pw*i/(N-1),a=S.thresholds.pause,b=S.thresholds.stop;
+  let o=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Risk R over the last ${h.length} windows, now ${h[h.length-1].R.toFixed(2)}">
+  <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="none"/><line x1="0" y1="0" x2="0" y2="7" stroke="var(--muted)" stroke-width="1.6" opacity=".35"/></pattern></defs>`;
+  const zone=(lo,hi,c,lab)=>{if(lo>=ymax)return '';const t=y(hi),btm=y(lo);
+    return `<rect x="${L}" y="${t}" width="${pw}" height="${btm-t}" fill="var(--${c})" opacity="${c=='ok'?.22:.28}"/>`+
+      (btm-t>15?`<text x="${W-Rm+10}" y="${(t+btm)/2+4}" font-size="12" fill="var(--muted)">${lab}</text>`:'')};
+  o+=zone(0,a,'ok','Low risk')+zone(a,b,'warn','Pause')+zone(b,ymax,'bad','Stop');
+  let i=0;while(i<h.length){if(h[i].fault){let j=i;while(j+1<h.length&&h[j+1].fault)j++;
+    const x0=x(i)-pw/(N-1)/2,x1=x(j)+pw/(N-1)/2;
+    o+=`<rect x="${Math.max(L,x0)}" y="${T}" width="${Math.min(L+pw,x1)-Math.max(L,x0)}" height="${ph}" fill="url(#hatch)"/>`+
+      `<text x="${Math.max(L,x0)+5}" y="${T+13}" font-size="12" font-weight="600" fill="var(--muted)">Fault</text>`;i=j+1}else i++}
+  [0,a,b].concat(ymax>.8?[1]:[]).forEach(v=>{o+=`<line x1="${L}" x2="${L+pw}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" font-size="12" text-anchor="end" fill="var(--muted)">${v==0?'0':v.toFixed(2)}</text>`});
+  o+=`<polyline fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linejoin="round" points="${h.map((p,k)=>x(k).toFixed(1)+','+y(p.R).toFixed(1)).join(' ')}"/>`;
+  const last=h[h.length-1],lx=x(h.length-1),col=S.verdict==='STOP'?'bad':S.verdict==='PAUSE'?'warn':S.verdict==='LOW'?'ok':'accent';
+  o+=`<circle cx="${lx}" cy="${y(last.R)}" r="5" fill="var(--${col})" stroke="var(--panel)" stroke-width="2"/>`;
+  o+=`<text x="${L}" y="${H-8}" font-size="12" fill="var(--muted)">${hhmm(h[0].t)}</text><text x="${L+pw}" y="${H-8}" font-size="12" text-anchor="end" fill="var(--muted)">${hhmm(last.t)}</text></svg>`;
+  $('trend').innerHTML=o;
+}
+
+function drawGraph(S){
+  const sv=S.graph.services,names=Object.keys(sv),rows={};S.rows.forEach(r=>rows[r.name]=r);
+  const W=980,H=400,nw=176,nh=48,xs=[8,402,796],tiers=[[],[],[]];names.forEach(n=>tiers[sv[n].tier].push(n));
+  const pos={};tiers.forEach((t,k)=>t.forEach((n,i)=>pos[n]={x:xs[k],y:H*(i+.5)/t.length-nh/2}));
+  const st=n=>{const r=rows[n];return !r?'idle':r.req<5?'quiet':r.failed?'fail':r.P>=S.thresholds.pause?'warn':'ok'};
+  let o=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Online Boutique call graph with current service status"><defs>
+  <marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="var(--muted)"/></marker>
+  <marker id="arb" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="var(--bad)"/></marker></defs>`;
+  const bad=[],good=[];S.graph.edges.forEach(([c,u])=>{(st(u)==='fail'?bad:good).push([c,u])});
+  const path=([c,u])=>{const x1=pos[c].x+nw,y1=pos[c].y+nh/2,x2=pos[u].x,y2=pos[u].y+nh/2,d=(x2-x1)*.5;
+    return `M${x1},${y1} C${x1+d},${y1} ${x2-d},${y2} ${x2-1},${y2}`};
+  good.forEach(e=>o+=`<path d="${path(e)}" fill="none" stroke="var(--muted)" stroke-width="1.2" opacity=".5" marker-end="url(#ar)"/>`);
+  bad.forEach(e=>o+=`<path d="${path(e)}" fill="none" stroke="var(--bad)" stroke-width="2.2" marker-end="url(#arb)"/>`);
+  const fill={fail:['var(--bad-bg)','var(--bad)',2],warn:['var(--warn-bg)','var(--warn)',1.6],ok:['var(--panel)','var(--line)',1.4],quiet:['var(--panel)','var(--muted)',1.2],idle:['var(--panel)','var(--line)',1.2]};
+  names.forEach(n=>{const p=pos[n],s=st(n),f=fill[s],r=rows[n];
+    const sub=!r?'waiting':s==='quiet'?'under 5 requests':`P(fail) ${r.P.toFixed(2)}`+(s==='fail'?', failing':'');
+    o+=`<g><title>${esc(n)}: ${esc(sub)}${r?`, ${Math.round(r.req)} requests, ${r.err.toFixed(1)}% errors`:''}</title>
+    <rect x="${p.x}" y="${p.y}" width="${nw}" height="${nh}" rx="6" fill="${f[0]}" stroke="${f[1]}" stroke-width="${f[2]}" ${s==='quiet'?'stroke-dasharray="4 3"':''}/>
+    <text x="${p.x+12}" y="${p.y+20}" font-size="14" font-weight="600" fill="var(--ink)">${esc(short(n))}</text>
+    <text x="${p.x+12}" y="${p.y+37}" font-size="12" fill="${s==='fail'?'var(--bad)':'var(--muted)'}">${esc(sub)}</text>
+    ${S.controls.fault&&S.controls.fault.target===n?`<text x="${p.x+nw-10}" y="${p.y+19}" font-size="11" font-weight="700" text-anchor="end" fill="var(--bad)">FAULT</text>`:''}</g>`});
+  $('graph').innerHTML=o+'</svg>';
+}
+
+function drawRows(S){
+  $('rowsEmpty').hidden=S.rows.length>0;
+  $('rows').innerHTML=S.rows.map(r=>{const q=r.req<5,over=r.slo&&r.p95!=null?r.p95/r.slo:0;
+    const cls=r.P>=S.thresholds.stop?'o':r.P>=S.thresholds.pause?'w':'';
+    const sq=[];for(let i=0;i<S.history_len-r.h.length;i++)sq.push('<i class="e"></i>');r.h.forEach(x=>sq.push(x?'<i class="x"></i>':'<i></i>'));
+    return `<tr class="${r.failed?'fail':''}"><td><span class="svc">${esc(short(r.name))}</span>${r.failed?'<span class="tag">Failing</span>':q?'<span class="tag q">Quiet</span>':''}</td>
+    <td>${r.c}</td><td>${num(r.req)}</td><td>${num(r.err,1)}%</td>
+    <td>${num(r.p95)} / ${num(r.slo)}<span class="mini" title="p95 as a share of its limit"><i class="${over>1?'o':over>.8?'w':''}" style="width:${Math.min(100,over*100)}%"></i></span></td>
+    <td><span class="strip" role="img" aria-label="${r.k} of ${r.n} windows failed">${sq.join('')}</span></td>
+    <td>${r.P.toFixed(2)}<span class="mini"><i class="${cls}" style="width:${Math.min(100,r.P*100)}%"></i></span></td></tr>`}).join('');
+}
+
+function tick(){
+  const L=$('live'),T=$('liveText');
+  if(!S){L.className='chip';T.textContent='Connecting';return}
+  if(S==='down'){L.className='chip dead';T.textContent='Monitor stopped';return}
+  const now=Date.now()/1000,age=S.updated?now-S.updated:null,late=S.window*2+15;
+  if(S.updated&&age>late){L.className='chip stale';T.textContent='No new window for '+Math.round(age)+' s'}
+  else if(S.phase==='live'&&S.updated){L.className='chip live';T.textContent='Live, updated '+Math.round(age)+' s ago'}
+  else{L.className='chip live';T.textContent=S.phase==='baseline'?'Measuring baseline':'Connected'}
+  const left=S.next_at?Math.max(0,Math.round(S.next_at-now)):null;
+  $('next').textContent=left==null?'':left>0?`Next window in ${left} s`:'Reading the latest window';
+  $('upd').textContent=S.updated?`Last window ended ${hhmm(S.updated)}`:'';
+}
+
+function render(){
+  $('ctx').textContent=`Namespace ${S.ns}, ${S.window} s windows, last ${S.history_len} windows per service`;
+  $('demo').hidden=S.source!=='demo';$('virtual').hidden=S.source!=='virtual';
+  const f=$('fault'),fl=S.controls&&S.controls.fault;f.hidden=!fl;if(fl)f.textContent='Fault: '+short(fl.target)+' '+kindText(fl);
+  $('how').innerHTML=`<b>How to read this.</b> A service fails a window when its error rate is above 5% or its p95 latency is above twice its baseline p95. P(fail) is (1 + failed) / (2 + windows) over the last ${S.history_len} windows. R is the mean of P(fail) weighted by service importance. R of ${S.thresholds.pause.toFixed(2)} or more means at least pause, and ${S.thresholds.stop.toFixed(2)} or more means stop. The stability margin m is not measured, so this page never says Continue, and it does not replace the k6 runs at your three traffic scales.`;
+  drawVerdict(S);drawTrend(S);drawGraph(S);drawRows(S);drawControls(S);tick();
+}
+
+let built=false,dirtyT=false,dirtyF=false;
+const PRESETS=[
+  ['Spec fault: payment aborts 100%',{fault:{target:'paymentservice',kind:'abort',percent:100}}],
+  ['Half of payment calls abort',{fault:{target:'paymentservice',kind:'abort',percent:50}}],
+  ['Slow checkout (2 s)',{fault:{target:'checkoutservice',kind:'delay',percent:100,delay_ms:2000}}],
+  ['Heavy traffic (8 sessions)',{workers:8}],
+  ['Clear fault',{fault:null}],
+  ['Back to starting traffic',null]];
+function msg(t,bad){const m=$('cmsg');m.textContent=t;m.className='msg'+(bad?' err':'')}
+async function send(body){
+  msg('Applying...');
+  try{
+    const r=await fetch('/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const j=await r.json();msg(j.message,!j.ok);
+    if(j.ok){if('workers' in body||'pause' in body||'checkout_pct' in body)dirtyT=false;if('fault' in body)dirtyF=false;await go()}
+    return j.ok;
+  }catch(e){msg('Could not reach the monitor.',true);return false}
+}
+function outs(){
+  $('oW').textContent=$('cW').value;$('oP').textContent=(+$('cP').value).toFixed(1)+' s';$('oC').textContent=$('cC').value+'%';
+  $('oFP').textContent=$('fP').value+'%';$('oFD').textContent=$('fD').value+' ms';$('wD').hidden=$('fK').value!=='delay';
+}
+function buildControls(S){
+  const skip=new Set(S.no_fault),sel=$('fT');
+  Object.keys(S.graph.services).filter(n=>!skip.has(n)).forEach(n=>sel.add(new Option(short(n),n)));
+  sel.value='paymentservice';
+  const L=S.limits;[['cW','workers'],['cP','pause'],['cC','checkout_pct'],['fP','percent'],['fD','delay_ms']].forEach(([id,k])=>{$(id).min=L[k][0];$(id).max=L[k][1]});
+  ['cW','cP','cC'].forEach(id=>$(id).addEventListener('input',()=>{dirtyT=true;outs()}));
+  ['fT','fK','fP','fD'].forEach(id=>$(id).addEventListener('input',()=>{dirtyF=true;outs()}));
+  $('applyT').onclick=()=>send({workers:+$('cW').value,pause:+$('cP').value,checkout_pct:+$('cC').value});
+  $('applyF').onclick=()=>send({fault:{target:$('fT').value,kind:$('fK').value,percent:+$('fP').value,delay_ms:+$('fD').value}});
+  $('clearF').onclick=()=>send({fault:null});
+  PRESETS.forEach(([label,body])=>{const b=document.createElement('button');b.type='button';b.textContent=label;
+    b.onclick=()=>send(body||{workers:S.start.workers,pause:S.start.pause,checkout_pct:S.start.checkout_pct});$('presets').appendChild(b)});
+  built=true;
+}
+function drawControls(S){
+  if(!built)buildControls(S);
+  const c=S.controls,f=c.fault,ed=document.activeElement;
+  const put=(id,v)=>{const e=$(id);if(ed!==e)e.value=v};
+  if(!dirtyT){put('cW',c.workers);put('cP',c.pause);put('cC',c.checkout_pct)}
+  if(!dirtyF&&f){put('fT',f.target);put('fK',f.kind);put('fP',f.percent);if(f.delay_ms)put('fD',f.delay_ms)}
+  outs();
+  const T=!S.traffic_managed,B=S.phase==='baseline';
+  ['cW','cP','cC','applyT'].forEach(id=>$(id).disabled=T);$('tNote').hidden=!T;
+  ['fT','fK','fP','fD','applyF','clearF'].forEach(id=>$(id).disabled=B);
+  $('clearF').disabled=B||!f;
+  if(B&&!$('cmsg').textContent)msg('Faults unlock when the baseline finishes, so they do not distort the limits.');
+  if(!B&&$('cmsg').textContent.startsWith('Faults unlock'))msg('');
+  const k=S.fault_check,fc=$('faultCheck');fc.hidden=!k;if(k){fc.className='fcheck '+k.state;fc.textContent=k.text}
+}
+async function go(){
+  try{const r=await fetch('/data',{cache:'no-store'});S=await r.json();render()}catch(e){S='down';tick()}
+}
+go();setInterval(go,2000);setInterval(tick,1000);
+</script>
+</body>
+</html>
